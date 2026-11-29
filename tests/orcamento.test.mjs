@@ -312,3 +312,52 @@ test('contas com extratos por importar (desde o fim do mês passado)', () => {
   assert.deepEqual(O.staleAccounts(accs, txs, '2026-10-03').map((a) => a.id), ['b', 'c']);
   assert.deepEqual(O.staleAccounts(accs, txs, '2026-09-20').map((a) => a.id), []);
 });
+
+test('cartão Wizink em Excel: compras positivas passam a despesa, pagamento a entrada', () => {
+  const O = globalThis.Orcamento;
+  const rows = [
+    ['Data da transação', 'Número do cartão', 'Descrição da transação', 'Cidade', 'Montante transação (€)', 'Montante original'],
+    ['26/11/2026', '*0000', 'MERCADONA           SANTO', 'TIRSO', '34.73', ''],
+    ['24/11/2026', '*0000', 'LIDL VALONGO', 'ALFENA', '24.79', ''],
+    ['16/11/2026', '*0000', 'Imposto do Selo', '', '0.34', ''],
+    ['02/11/2026', '*0000', 'Pagamento por débito direto', '', '-442.45', ''],
+  ];
+  const mv = O.toMovements(rows, O.findHeader(rows));
+  assert.equal(O.looksLikeCard(rows, mv), true);
+  const { fresh } = O.prepareImport([], mv, 'wz', [], { card: true });
+  assert.deepEqual(fresh.map((t) => t.amount), [-34.73, -24.79, -0.34, 442.45]);
+  assert.equal(fresh[0].cat, 'supermercado');
+  // Um extrato de cartão já com as compras negativas fica como está.
+  const ok = [{ date: '2026-11-01', desc: 'LOJA', amount: -10 }, { date: '2026-11-02', desc: 'LOJA 2', amount: -5 }, { date: '2026-11-03', desc: 'PAGAMENTO', amount: 100 }];
+  assert.deepEqual(O.prepareImport([], ok, 'wz', [], { card: true }).fresh.map((t) => t.amount), [-10, -5, 100]);
+});
+
+test('corrigir um cartão importado com o sinal trocado (sem mexer nos outros movimentos)', () => {
+  const O = globalThis.Orcamento;
+  const mv = [
+    { date: '2026-11-26', desc: 'MERCADONA SANTO', amount: 34.73 },
+    { date: '2026-11-24', desc: 'LIDL VALONGO', amount: 24.79 },
+    { date: '2026-11-16', desc: 'PARFOIS', amount: 7.99 },
+    { date: '2026-11-02', desc: 'Pagamento por débito direto', amount: -442.45 },
+  ];
+  const wrong = O.prepareImport([], mv, 'wz', []).fresh; // importado como se fosse conta à ordem
+  wrong[2] = { ...wrong[2], cat: 'compras', manualCat: true, note: 'prenda' };
+  const other = { id: 'tx-outra', account: 'ord', date: '2026-11-02', desc: 'DD WIZINK', amount: -442.45, cat: 'outros', src: 'import' };
+  const txs = [other, ...wrong];
+  assert.equal(O.wrongCardSigns(txs, 'wz').length, 4);
+  assert.equal(O.wrongCardSigns(txs, 'ord').length, 0);
+  const fix = O.fixCardSigns(txs, 'wz', []);
+  assert.equal(fix.remove.length, 4);
+  assert.deepEqual(fix.add.map((t) => t.amount), [-34.73, -24.79, -7.99, 442.45]);
+  assert.equal(fix.add[0].cat, 'supermercado');
+  assert.equal(fix.add[2].cat, 'compras'); // escolhida à mão: fica
+  assert.equal(fix.add[2].note, 'prenda');
+  // Os ids novos são os de uma importação feita agora (o mesmo extrato não se repete).
+  const again = O.prepareImport(fix.add, mv, 'wz', [], { card: true });
+  assert.equal(again.fresh.length, 0);
+  assert.equal(again.dup, 4);
+  // Depois de corrigido, já não há nada a corrigir.
+  const after = txs.filter((t) => !fix.remove.includes(t.id)).concat(fix.add);
+  assert.equal(O.fixCardSigns(after, 'wz', []), null);
+  assert.ok(after.includes(other));
+});

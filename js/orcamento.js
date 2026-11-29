@@ -255,6 +255,7 @@
    * Dois movimentos iguais no mesmo dia (dois cafés de 0,80 €) contam como dois.
    */
   function prepareImport(existing = [], movements = [], account, familyRules = [], { card = false, meal = false } = {}) {
+    if (card) movements = cardSigns(movements);
     const seen = new Map();
     const have = new Set(existing.map((t) => t.id));
     const fresh = [];
@@ -280,6 +281,57 @@
   }
 
   /**
+   * Extrato de cartão de crédito com as compras em positivo (ex.: o Excel do Wizink: compra = 24, pagamento = -442,45):
+   * vira-se o sinal, para a compra ser despesa (negativo) e o pagamento do cartão entrada (positivo), como no PDF.
+   * Só vira se a maioria dos movimentos for positiva (um extrato já com compras negativas fica como está).
+   */
+  function cardSigns(movements = []) {
+    const pos = movements.filter((m) => m.amount > 0).length;
+    return pos > movements.length - pos ? movements.map((m) => ({ ...m, amount: -m.amount })) : movements;
+  }
+
+  /** Movimentos importados num cartão de crédito com o sinal trocado (a maioria positivos = compras a contar como entradas). */
+  function wrongCardSigns(txs = [], account) {
+    const imp = txs.filter((t) => t.account === account && t.src === 'import');
+    const pos = imp.filter((t) => t.amount > 0).length;
+    return imp.length >= 3 && pos > imp.length - pos ? imp : [];
+  }
+
+  /**
+   * Corrige um cartão importado com o sinal trocado: cada movimento passa a ter o sinal certo, o id que teria se fosse
+   * importado agora (para não se repetir numa próxima importação) e a categoria refeita (salvo as escolhidas à mão).
+   * Devolve { remove: [ids antigos], add: [movimentos corrigidos], map: { idAntigo: idNovo }, dup } ou null se não há nada a corrigir.
+   */
+  function fixCardSigns(txs = [], account, familyRules = []) {
+    const bad = wrongCardSigns(txs, account);
+    if (!bad.length) return null;
+    const badIds = new Set(bad.map((t) => t.id));
+    const have = new Set(txs.filter((t) => !badIds.has(t.id)).map((t) => t.id));
+    const seen = new Map();
+    const add = [];
+    const map = {};
+    let dup = 0;
+    bad.forEach((t) => {
+      const m = { date: t.date, desc: t.desc, amount: -t.amount };
+      const k = txKey(account, m);
+      const n = (seen.get(k) || 0) + 1;
+      seen.set(k, n);
+      const id = `tx-${hash(k)}-${n}`;
+      if (have.has(id)) { dup++; return; } // já existe com o sinal certo (ex.: importado do PDF)
+      have.add(id);
+      let { cat, rule } = t;
+      if (!t.manualCat && rule !== 'family') {
+        const c = categorize(m.desc, m.amount, familyRules);
+        if (c.rule === 'none' && m.amount > 0) c.cat = 'outros';
+        ({ cat, rule } = c);
+      }
+      map[t.id] = id;
+      add.push({ ...t, id, amount: m.amount, cat, rule });
+    });
+    return { remove: [...badIds], add, map, dup };
+  }
+
+  /**
    * Transferências entre as vossas contas: o mesmo valor a sair de uma e a entrar noutra, até 3 dias de diferença.
    * Devolve os ids a marcar como "transferencias".
    */
@@ -301,7 +353,7 @@
    */
   function looksLikeCard(rows = [], movements = []) {
     const top = rows.slice(0, 12).map((r) => norm(r.join(' '))).join(' ');
-    if (/\bn o? ?cartao\b|\bcartao (de )?credito\b|movimentos cartao|extrato cartao/.test(top)) return true;
+    if (/\bn o? ?cartao\b|\bnumero (do )?cartao\b|\bcartao (de )?credito\b|movimentos cartao|extrato cartao/.test(top)) return true;
     const buys = movements.filter((m) => /^compra [a-z]{2,8} ?\d{4}\b/.test(norm(m.desc))).length;
     return movements.length >= 5 && buys / movements.length >= 0.4;
   }
@@ -430,6 +482,6 @@
   root.Orcamento = {
     looksLikeCard, accountRefs, refsOf, cleanRefs, guessAccount, learnRefs, staleAccounts,
     CATS, CAT, kindOf, DEFAULT_RULES, norm, categorize, merchantKey, matchesRule, parseMoney, parseDate, mapHeader, findHeader, toMovements,
-    hash, prepareImport, findTransfers, monthSummary, budgetRows, budgetAlerts, addMonths,
+    hash, prepareImport, cardSigns, wrongCardSigns, fixCardSigns, findTransfers, monthSummary, budgetRows, budgetAlerts, addMonths,
   };
 })(globalThis);
