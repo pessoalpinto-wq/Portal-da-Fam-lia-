@@ -109,6 +109,12 @@ window.FinancasOrcamento = function ({ render }) {
         <span class="small muted">O portal não reconheceu a loja. Ao classificarem, aprende para a próxima.</span>
         <button class="btn small" data-action="bud-filter" data-id="_unsorted">Classificar</button></section>` : '';
 
+    // Cartões importados com o sinal trocado (compras a contar como entradas): propõe corrigir.
+    const flipped = liveAccounts().filter((a) => a.kind === 'cartao' && O.wrongCardSigns(s.ftx, a.id).length);
+    const signFix = flipped.map((a) => `<section class="card bud-unsorted"><b>⚠️ ${esc(a.name)}: as compras ficaram como entradas</b>
+        <span class="small muted">${O.wrongCardSigns(s.ftx, a.id).length} movimentos importados deste cartão têm o sinal trocado (no extrato do cartão, o valor positivo é uma compra).</span>
+        <button class="btn small" data-action="bud-fixsigns" data-id="${esc(a.id)}">Corrigir</button></section>`).join('');
+
     const budgetRow = (r) => `<li class="bud-row ${r.level || ''}">
         <button class="bud-main" data-action="bud-filter" data-id="${esc(r.cat)}" aria-pressed="${filter === r.cat}">
           <span class="bud-name">${esc(catLabel(r.cat))}</span>
@@ -159,7 +165,7 @@ window.FinancasOrcamento = function ({ render }) {
       <p class="small muted">São as <button class="linkish" data-action="fin-tab" data-id="contas">🏠 Contas da casa</button> que se repetem. Para juntar uma, toquem num movimento e em <b>📌 Despesa fixa</b>.</p>`
       : `<p class="small">Marquem como fixas as despesas que se repetem (seguros, luz, internet, ginásio…): toquem num movimento e em <b>📌 Despesa fixa</b>. Aqui aparece quanto custam por mês e por ano.</p>`);
 
-    return `${nav}${accBar}${tiles}${unsorted}<div class="grid two">${budgetCard}${txCard}</div>${accCard}${fixedCard}
+    return `${nav}${accBar}${tiles}${signFix}${unsorted}<div class="grid two">${budgetCard}${txCard}</div>${accCard}${fixedCard}
       <p class="small muted">🔒 Só os pais vêem os movimentos. O portal não liga ao banco: os dados vêm dos extratos que importam.</p>`;
   }
 
@@ -231,7 +237,7 @@ window.FinancasOrcamento = function ({ render }) {
     return items.map((it) => {
       if (it.error) return it;
       const kind = kindOfAcc(it.account);
-      const { fresh, dup } = O.prepareImport(existing, it.mv, it.account, s.frules, { card: kind === 'cartao', meal: kind === 'refeicao' });
+      const { fresh, dup } = O.prepareImport(existing, it.mv, it.account, s.frules, { card: kind === 'cartao' || it.card, meal: kind === 'refeicao' });
       existing = existing.concat(fresh);
       return { ...it, fresh, dup };
     });
@@ -549,6 +555,40 @@ window.FinancasOrcamento = function ({ render }) {
   }
   Views.unlinkDebtTx = unlinkTx;
 
+  /* ---------- Cartão importado com o sinal trocado: mostra o que muda e corrige ---------- */
+  function fixSignsForm(accountId) {
+    const fix = O.fixCardSigns(S().ftx, accountId, S().frules);
+    if (!fix) { toast('Este cartão já está certo.'); render(); return; }
+    const old = new Map(S().ftx.map((t) => [t.id, t]));
+    const byNew = Object.fromEntries(Object.entries(fix.map).map(([o, n]) => [n, old.get(o)]));
+    const spent = fix.add.filter((t) => t.amount < 0).reduce((n, t) => n - t.amount, 0);
+    openForm({
+      title: `💳 Corrigir ${accountName(accountId)}`,
+      fields: [{ name: 'info', type: 'note', html: `<p>${fix.remove.length} movimentos passam a ter o sinal certo: as compras ficam <b>despesas</b> (${money(spent)} no total)
+          e os pagamentos do cartão ficam entradas no cartão.${fix.dup ? ` ${fix.dup} já existiam com o sinal certo e saem (estavam repetidos).` : ''}</p>
+        <div class="table-wrap"><table class="bud-sample"><thead><tr><th>Data</th><th>Descrição</th><th class="num">Antes</th><th class="num">Depois</th><th>Categoria</th></tr></thead><tbody>
+        ${fix.add.map((t) => `<tr><td>${esc(fmtDate(t.date).slice(0, 5))}</td><td>${esc(t.desc)}</td><td class="num">${esc(signedMoney(byNew[t.id].amount))}</td><td class="num"><b>${esc(signedMoney(t.amount))}</b></td><td>${esc(catLabel(t.cat))}</td></tr>`).join('')}
+        </tbody></table></div><p class="small muted">Não se apaga nenhum outro movimento. Notas e categorias escolhidas à mão ficam.</p>` }],
+      submitLabel: `Corrigir ${fix.remove.length}`,
+      onSubmit: () => {
+        Store.update((s) => {
+          const gone = new Set(fix.remove);
+          s.ftx = s.ftx.filter((t) => !gone.has(t.id)).concat(fix.add);
+          // Ligações a estes movimentos (dívidas, trabalhos, despesas fixas) passam para os ids novos.
+          const re = (id) => fix.map[id] || id;
+          s.debts.forEach((d) => (d.payments || []).forEach((p) => { if (p.tx) p.tx = re(p.tx); }));
+          (s.jobs || []).forEach((j) => { if (j.tx) j.tx = re(j.tx); });
+          (s.bills || []).forEach((b) => (b.history || []).forEach((h) => { if (h.tx) h.tx = re(h.tx); }));
+          // Agora o pagamento do cartão bate com a saída na conta à ordem: transferência entre contas.
+          const ids = new Set(O.findTransfers(s.ftx.filter((t) => t.rule !== 'family')));
+          s.ftx.forEach((t) => { if (ids.has(t.id) && !t.manualCat) { t.cat = 'transferencias'; t.rule = 'transfer'; } });
+        });
+        toast(`✅ ${fix.remove.length} movimentos de ${accountName(accountId)} corrigidos.`);
+        render();
+      },
+    });
+  }
+
   /* ---------- Entrada de um trabalho extra (formação, projeto…): separada do ordenado e ligada ao trabalho ---------- */
   const jobName = (j) => (j ? j.title || Trabalhos.KIND[j.kind]?.replace(/^\S+ /, '') || 'trabalho' : 'trabalho');
   const jobsCfg = () => (S().savings || []).find((x) => x.id === 'trabalhos-cfg') || {};
@@ -742,6 +782,7 @@ window.FinancasOrcamento = function ({ render }) {
     },
     'bud-more': () => { VS.budShow = (VS.budShow || PAGE) + PAGE; render(); },
     'bud-import': importForm,
+    'bud-fixsigns': (el) => fixSignsForm(el.dataset.id),
     'bud-add': () => txForm(null),
     'bud-tx': (el) => txForm(el.dataset.id),
     'bud-cat': (el) => catForm(el.dataset.id),
