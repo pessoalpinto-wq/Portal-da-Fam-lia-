@@ -1387,3 +1387,8 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 .fam-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .4rem; align-items: center; }
 .fam-row input[name=fn], .fam-row select { min-width: 0; }
 .fam-me { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; white-space: nowrap; color: var(--muted); }
+.emg-freq { border-top: 1px solid var(--border); padding: .4rem 0; }
+.emg-freq summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
+.emg-mhz { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.emg-tx { white-space: nowrap; font-size: .8rem; }
+.emg-tx.licenca, .emg-tx.perigo { color: var(--warn); }
