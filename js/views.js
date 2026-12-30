@@ -693,7 +693,8 @@
           <p class="portal-link"><a href="${esc(portalUrl)}" target="_blank" rel="noopener">${esc(portalUrl)}</a></p>
           <div class="btn-row"><button class="btn small" data-action="copy" data-text="${esc(portalUrl)}" data-what="o endereço">📋 Copiar</button>
             ${navigator.share ? `<button class="btn small" data-action="share-portal" data-text="${esc(portalUrl)}">📤 Partilhar</button>` : ''}</div>
-          <p class="small muted">Funciona no telemóvel e no computador: entrem com o vosso email e palavra-passe.</p>`;
+          <p class="small muted">Funciona no telemóvel e no computador: entrem com o vosso email e palavra-passe.</p>
+          <div class="btn-row"><button class="btn small ghost" data-action="news-open">🆕 Ver as novidades</button></div>`;
     const accountCard = Store.isRemote
       ? card('☁️ Conta e partilha', `<p class="small">Ligado como <b>${esc(cloud.email || '')}</b>
           (${esc(member(s.currentUser)?.name || '')}, ${parent ? 'pai/mãe' : 'filha/o'}). Tudo o que fazem sincroniza

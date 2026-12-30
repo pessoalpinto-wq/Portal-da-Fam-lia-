@@ -1434,3 +1434,7 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 .ipma-badge.yellow { border-color: #eab308; }
 .ipma-badge.orange { border-color: #f97316; }
 .ipma-badge.red { border-color: #dc2626; }
+
+/* Novidades do portal */
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+.news-list p { margin: .15rem 0 0; }
