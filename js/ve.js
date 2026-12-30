@@ -44,15 +44,19 @@
     return near[0] || null;
   }
 
-  /** Fecha um carregamento: kWh = leitura final − inicial; custo = kWh × preço do local (se houver). */
-  function finish(session, meterEnd, place = {}) {
+  const BIG = 200; // kWh: mais do que a bateria de um carro; pode ser engano, ou carregamentos por registar
+  /**
+   * Fecha um carregamento: kWh = leitura final − inicial; custo = kWh × preço do local (se houver).
+   * Uma diferença enorme não se recusa: vem com `confirm` até a pessoa confirmar (`sure`).
+   */
+  function finish(session, meterEnd, place = {}, sure = false) {
     const a = num(session.meterStart);
     const b = num(meterEnd);
     if (a == null || b == null) return { error: 'Falta a leitura do contador.' };
     const pt = (n) => String(n).replace('.', ',');
     if (b < a) return { error: `A leitura final (${pt(b)}) é menor do que a inicial (${pt(a)}). Confirmem o contador.` };
     const kwh = r2(b - a);
-    if (kwh > 200) return { error: `${kwh} kWh num só carregamento parece demais: confirmem as leituras.` };
+    if (kwh > BIG && !sure) return { confirm: true, error: `São ${pt(kwh)} kWh (de ${pt(a)} para ${pt(b)}), muito para um só carregamento. Se estiver certo, toquem outra vez em Guardar.` };
     const price = num(place.price);
     return { meterEnd: b, kwh, cost: price ? r2(kwh * price) : null };
   }

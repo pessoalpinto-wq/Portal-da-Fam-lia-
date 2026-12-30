@@ -1438,3 +1438,6 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 /* Novidades do portal */
 .news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
 .news-list p { margin: .15rem 0 0; }
+
+/* Erro dentro de um formulário (a janela fica aberta com o que se escreveu) */
+.form-error { margin: 0 1.25rem .75rem; }
