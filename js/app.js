@@ -14,7 +14,8 @@
 
   function renderNav() {
     const [active] = currentRoute();
-    $('#nav').innerHTML = routes.map(([name, icon, label]) =>
+    // Secções só dos pais (5.º elemento 'parent', ex.: 🔌 Carro eléctrico) não aparecem às filhas.
+    $('#nav').innerHTML = routes.filter((r) => r[4] !== 'parent' || Store.isParent()).map(([name, icon, label]) =>
       `<a href="#/${name}" class="${name === active ? 'active' : ''}" ${name === active ? 'aria-current="page"' : ''}>
         <span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`).join('');
   }
@@ -768,7 +769,7 @@
     }),
   };
 
-  modules = [window.Fase4, window.Refeicoes, window.TarefasExtra, window.ComprasExtra, window.FinancasPatrimonio, window.FinancasOrcamento, window.FinancasTrabalhos, window.FinancasElectricidade, window.DocsAnexos, window.ViagemDocs, window.ViagemContactos, window.Assistente, window.AgendaExterna, window.CaixaIdeias, window.EmergenciaVista, window.NovidadesVista].filter(Boolean).map((make) => make({ render, withButton }));
+  modules = [window.Fase4, window.Refeicoes, window.TarefasExtra, window.ComprasExtra, window.FinancasPatrimonio, window.FinancasOrcamento, window.FinancasTrabalhos, window.FinancasElectricidade, window.DocsAnexos, window.ViagemDocs, window.ViagemContactos, window.Assistente, window.AgendaExterna, window.CaixaIdeias, window.EmergenciaVista, window.VEVista, window.NovidadesVista].filter(Boolean).map((make) => make({ render, withButton }));
   modules.forEach((m) => {
     Object.assign(actions, m.actions);
     Object.assign(inlineForms, m.inlineForms || {});

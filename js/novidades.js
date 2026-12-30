@@ -6,6 +6,8 @@
 (function (root) {
   /** Mais recentes primeiro. `who`: 'all' | 'parent' | 'remote' (só com conta). `act`: botão para começar. */
   const NEWS = [
+    { id: '2026-12-ve', date: '2026-12-30', who: 'parent', title: '🔌 Carro eléctrico',
+      text: 'Novo menu para registar os carregamentos do carro: ao chegar escrevem o que marca o contador, quando acaba outra vez, e o portal faz as contas. Reconhece o local (ex.: escritório) pela localização do telemóvel.' },
     { id: '2026-12-ipma', date: '2026-12-30', who: 'all', title: '⚠️ Avisos do IPMA',
       text: 'Em 🆘 Emergência aparecem os avisos meteorológicos do vosso distrito (vento, chuva, agitação marítima, calor…), com o que fazer. Os laranja e vermelhos chegam também por notificação a quem tiver os lembretes ligados.',
       act: 'ipma' },
