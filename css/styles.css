@@ -1392,3 +1392,6 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 .emg-mhz { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
 .emg-tx { white-space: nowrap; font-size: .8rem; }
 .emg-tx.licenca, .emg-tx.perigo { color: var(--warn); }
+
+/* Definições: endereço do portal (pode ser comprido no telemóvel) */
+.portal-link { margin: .2rem 0; overflow-wrap: anywhere; font-size: .92rem; }

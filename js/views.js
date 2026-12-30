@@ -687,6 +687,13 @@
     const s = S();
     const parent = Store.isParent();
     const cloud = window.Cloud?.info() || {};
+    // Endereço do portal (para abrir no computador ou enviar à família): o desta página, sem o "index.html".
+    const portalUrl = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+    const portalLink = `<h3 class="sub">🔗 Endereço do portal</h3>
+          <p class="portal-link"><a href="${esc(portalUrl)}" target="_blank" rel="noopener">${esc(portalUrl)}</a></p>
+          <div class="btn-row"><button class="btn small" data-action="copy" data-text="${esc(portalUrl)}" data-what="o endereço">📋 Copiar</button>
+            ${navigator.share ? `<button class="btn small" data-action="share-portal" data-text="${esc(portalUrl)}">📤 Partilhar</button>` : ''}</div>
+          <p class="small muted">Funciona no telemóvel e no computador: entrem com o vosso email e palavra-passe.</p>`;
     const accountCard = Store.isRemote
       ? card('☁️ Conta e partilha', `<p class="small">Ligado como <b>${esc(cloud.email || '')}</b>
           (${esc(member(s.currentUser)?.name || '')}, ${parent ? 'pai/mãe' : 'filha/o'}). Tudo o que fazem sincroniza
@@ -694,11 +701,13 @@
           ${parent ? `<div id="invite-codes" class="invites"><p class="muted small">A carregar códigos de convite…</p></div>` : ''}
           ${cloud.accounts?.length ? `<h3 class="sub">Contas ligadas</h3><p>${cloud.accounts.map((a) => UI.chip(a.member_id)).join('')}</p>` : ''}
           <div class="btn-row"><button class="btn" data-action="change-password">🔑 Mudar a palavra-passe</button>
-            <button class="btn ghost" data-action="sign-out">Terminar sessão</button></div>`)
+            <button class="btn ghost" data-action="sign-out">Terminar sessão</button></div>
+          ${portalLink}`)
       : card('☁️ Partilhar com a família', window.Cloud?.configured
         ? `<p class="small">Os dados estão só neste dispositivo. Entra ou cria uma conta para partilhar o portal
             com a família em tempo real, cada um no seu telemóvel.</p>
-            <div class="btn-row"><button class="btn primary" data-action="go-cloud">Entrar / criar conta</button></div>`
+            <div class="btn-row"><button class="btn primary" data-action="go-cloud">Entrar / criar conta</button></div>
+            ${portalLink}`
         : '<p class="small">A partilha na nuvem ainda não está configurada (ver <code>js/config.js</code>).</p>');
     return `<div class="page-head"><h1>Definições</h1></div>
       <div class="grid two">
