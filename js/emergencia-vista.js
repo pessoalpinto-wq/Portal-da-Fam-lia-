@@ -209,6 +209,58 @@ window.EmergenciaVista = function ({ render }) {
     { action: '<button class="btn small" data-action="emg-pet">＋ Animal</button>' });
   }
 
+  /* ---------- 🛡️ Autoproteção: o que fazer antes, durante e depois de cada risco ---------- */
+  const A = Autoprotecao;
+  const steps = (title, list) => `<h3 class="sub">${title}</h3><ul class="emg-steps">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  function protecaoTab() {
+    const r = A.RISKS.find((x) => x.id === VS.emgRisk);
+    if (r) {
+      return card(`${r.emoji} ${esc(r.name)}`, `<p class="emg-key">💡 ${esc(r.key)}</p>
+        ${steps('Antes', r.before)}${steps('Durante', r.during)}${steps('Depois', r.after)}
+        <p class="small muted">Segundo as recomendações da Proteção Civil (ANEPC). Em perigo, liguem 112.</p>`,
+      { action: '<button class="btn small" data-action="emg-risk" data-id="">← Todos os riscos</button>' });
+    }
+    return `${card('🛡️ O que fazer em cada emergência', `<div class="emg-risks">${A.RISKS.map((x) => `<button class="emg-risk" data-action="emg-risk" data-id="${x.id}">
+        <span class="emg-risk-e" aria-hidden="true">${x.emoji}</span><b>${esc(x.name)}</b><small>${esc(x.key)}</small></button>`).join('')}</div>
+      <p class="small muted">Leiam em família, com calma, antes de ser preciso. Depois façam o ❓ Teste.</p>`)}
+      ${card('📞 Números a ter à mão', `<ul class="emg-numbers">${A.NUMBERS.map(([n, who, note]) => `<li><b class="emg-num">${esc(n)}</b><span><b>${esc(who)}</b><br><small class="muted">${esc(note)}</small></span></li>`).join('')}</ul>
+        <p class="small muted">Os contactos da família e de quem vos pode ajudar estão no 🗺️ Plano.</p>`)}
+      ${card('📱 App K72 da Proteção Civil do Montijo', `<p class="small">A app gratuita do Serviço Municipal de Proteção Civil do Montijo tem também o plano familiar, a mochila, os pontos de encontro, as medidas de autoproteção e um teste, para usar em todo o país.</p>
+        <div class="btn-row"><a class="btn small" href="https://play.google.com/store/apps/details?id=pt.carlosbatista.k72" target="_blank" rel="noopener">Google Play</a>
+          <a class="btn small" href="https://apps.apple.com/app/id6781223613" target="_blank" rel="noopener">App Store</a>
+          <a class="btn small ghost" href="https://www.mun-montijo.pt/viver/protecao-civil/app-k72-smpc-montijo" target="_blank" rel="noopener">Página da Câmara</a></div>`)}`;
+  }
+
+  /* ---------- ❓ Teste: perguntas de escolha múltipla, uma de cada vez ---------- */
+  function testeTab() {
+    const st = VS.emgQuiz;
+    const total = A.QUIZ.length;
+    if (!st) {
+      return card('❓ Teste de autoproteção', `<p>${total} perguntas rápidas sobre o que fazer num sismo, incêndio, cheia, tempestade, calor e outras emergências. Cada resposta vem com a explicação.</p>
+        <p class="small muted">Bom para fazer em família: cada um responde no seu telemóvel e comparam no fim.</p>
+        <div class="btn-row"><button class="btn primary" data-action="emg-quiz-start">Começar o teste</button></div>`);
+    }
+    if (st.i >= total) {
+      const r = A.score(st.answers);
+      const msg = r.pct === 100 ? '🏆 Perfeito! Estão preparados.' : r.pct >= 70 ? '👍 Muito bem! Revejam só o que falhou.' : '📚 Vale a pena rever as medidas de autoproteção.';
+      return card('❓ Resultado', `<p class="emg-score"><b>${r.right} de ${r.total}</b> certas (${r.pct}%)</p><p>${msg}</p>
+        ${r.review.length ? `<p class="small">Para rever: ${r.review.map((id) => { const x = A.RISKS.find((y) => y.id === id); return `<button class="linkish" data-action="emg-risk-open" data-id="${id}">${x.emoji} ${esc(x.name)}</button>`; }).join(' · ')}</p>` : ''}
+        <div class="btn-row"><button class="btn primary" data-action="emg-quiz-start">Fazer outra vez</button></div>`);
+    }
+    const qi = st.order[st.i];
+    const q = A.QUIZ[qi];
+    const chosen = st.answers[qi];
+    const answered = chosen != null;
+    return card(`❓ Pergunta ${st.i + 1} de ${total}`, `${progress(st.i + (answered ? 1 : 0), total)}
+      <p class="emg-q"><b>${esc(q.q)}</b></p>
+      <div class="emg-options">${q.options.map((o, k) => {
+        const cls = !answered ? '' : k === q.correct ? 'right' : k === chosen ? 'wrong' : 'off';
+        return `<button class="emg-opt ${cls}" data-action="emg-quiz-answer" data-id="${k}" ${answered ? 'disabled' : ''}>${answered && k === q.correct ? '✅ ' : answered && k === chosen ? '❌ ' : ''}${esc(o)}</button>`;
+      }).join('')}</div>
+      ${answered ? `<p class="emg-why ${chosen === q.correct ? 'right' : 'wrong'}">${chosen === q.correct ? 'Certo!' : 'Não é bem assim.'} ${esc(q.why)}</p>
+        <div class="btn-row"><button class="btn primary" data-action="emg-quiz-next">${st.i + 1 < total ? 'Seguinte →' : 'Ver o resultado'}</button></div>` : ''}`);
+  }
+
   /* ---------- Página ---------- */
   function view() {
     const sum = E.summary(all(), today());
@@ -218,6 +270,8 @@ window.EmergenciaVista = function ({ render }) {
       ['plano', '🗺️ Plano'],
       ['energia', `🔋 Energia e rádios${sum.banksDue.length + sum.radiosDue.length ? ' ⚠️' : ''}`],
       ['animais', `🐾 Animais${pets().length ? ` (${pets().length})` : ''}`],
+      ['protecao', '🛡️ Autoproteção'],
+      ['teste', '❓ Teste'],
     ];
     const alerts = [
       sum.expired.length && `⛔ ${sum.expired.length} expirado${sum.expired.length === 1 ? '' : 's'}`,
@@ -225,9 +279,9 @@ window.EmergenciaVista = function ({ render }) {
       sum.banksDue.length && `🔋 ${sum.banksDue.length} powerbank${sum.banksDue.length === 1 ? '' : 's'} por carregar`,
       sum.radiosDue.length && `📻 ${sum.radiosDue.length} rádio${sum.radiosDue.length === 1 ? '' : 's'} por testar`,
     ].filter(Boolean);
-    const body = { kit: kitTab, plano: planTab, energia: energiaTab, animais: animaisTab }[tab] || kitTab;
+    const body = { kit: kitTab, plano: planTab, energia: energiaTab, animais: animaisTab, protecao: protecaoTab, teste: testeTab }[tab] || kitTab;
     return `<div class="page-head"><div><h1>Emergência</h1>
-        <p class="muted">Kit para 72 horas e plano da família, como recomendam a Proteção Civil e a União Europeia.</p></div>
+        <p class="muted">Kit para 72 horas, plano da família e o que fazer em cada emergência, como recomendam a Proteção Civil e a União Europeia.</p></div>
         <div class="quick"><button class="btn small" data-action="emg-copy">📋 Copiar plano</button><button class="btn small" data-action="emg-print">🖨️ Imprimir</button></div></div>
       <section class="card emg-sum ${alerts.length ? 'attention' : ''}">
         ${sum.items ? `<div><b>Kit pronto a ${sum.ready}%</b> ${progress(sum.have, sum.items)}</div>` : '<b>Kit por montar</b>'}
@@ -297,6 +351,17 @@ window.EmergenciaVista = function ({ render }) {
 
   const actions = {
     'emg-tab': (el) => { VS.emgTab = el.dataset.id; render(); },
+    'emg-risk': (el) => { VS.emgRisk = el.dataset.id || ''; render(); window.scrollTo(0, 0); },
+    'emg-risk-open': (el) => { VS.emgTab = 'protecao'; VS.emgRisk = el.dataset.id; render(); window.scrollTo(0, 0); },
+    'emg-quiz-start': () => { VS.emgQuiz = { order: A.order(Date.now()), i: 0, answers: {} }; render(); },
+    'emg-quiz-answer': (el) => {
+      const st = VS.emgQuiz;
+      if (!st) return;
+      const qi = st.order[st.i];
+      if (st.answers[qi] == null) st.answers[qi] = Number(el.dataset.id);
+      render();
+    },
+    'emg-quiz-next': () => { if (VS.emgQuiz) { VS.emgQuiz.i += 1; render(); } },
     'emg-filter': (el) => { VS.emgFilter = el.dataset.id; render(); },
     'emg-seed': () => {
       const add = E.seed(of('item'), pets(), Store.uid);
