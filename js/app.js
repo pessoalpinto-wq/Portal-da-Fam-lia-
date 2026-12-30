@@ -664,6 +664,24 @@
     },
     'export-ics': () => Notify.downloadICS(),
     'sign-out': () => { if (confirm('Terminar sessão neste dispositivo?')) Cloud.signOut(); },
+    'change-password': () => {
+      UI.openForm({
+        title: '🔑 Mudar a palavra-passe',
+        fields: [
+          { name: 'info', type: 'note', html: `<p class="small">Da conta <b>${U.esc(Cloud.info().email || '')}</b>. Nos outros aparelhos a sessão continua aberta; quando pedirem, entrem com a nova.</p>` },
+          { name: 'current', label: 'Palavra-passe actual', type: 'password', required: true },
+          { name: 'next', label: 'Palavra-passe nova (pelo menos 6 caracteres)', type: 'password', required: true },
+          { name: 'again', label: 'Repetir a nova', type: 'password', required: true },
+        ],
+        submitLabel: 'Mudar',
+        onSubmit: (d) => {
+          if (d.next !== d.again) { toast('As duas palavras-passe novas não são iguais. Experimenta outra vez.'); return; }
+          Cloud.changePassword(d.current, d.next)
+            .then(() => toast('🔑 Palavra-passe mudada. Da próxima vez que pedir, entra com a nova.'))
+            .catch((e) => toast(e.message || 'Não foi possível mudar a palavra-passe.'));
+        },
+      });
+    },
     'go-cloud': () => Cloud.goToLogin(),
     copy: async (el) => {
       try {

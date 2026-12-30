@@ -239,6 +239,20 @@
     accounts = data || [];
   }
 
+  /**
+   * Mudar a palavra-passe: primeiro confirma a actual (quem pega num telemóvel com a sessão aberta não a muda),
+   * depois grava a nova. A sessão continua aberta neste aparelho.
+   */
+  async function changePassword(current, next) {
+    const email = session?.user?.email;
+    if (!client || !email) throw new Error('Entra com a tua conta primeiro.');
+    if (String(next).length < 6) throw new Error('A palavra-passe nova tem de ter pelo menos 6 caracteres.');
+    const { error: wrong } = await client.auth.signInWithPassword({ email, password: current });
+    if (wrong) throw new Error(/Invalid login credentials/i.test(wrong.message) ? 'A palavra-passe actual não está certa.' : friendly(wrong));
+    const { error } = await client.auth.updateUser({ password: next });
+    if (error) throw new Error(/different from the old/i.test(error.message) ? 'A palavra-passe nova tem de ser diferente da actual.' : friendly(error));
+  }
+
   async function signOut() {
     // Deixa de enviar lembretes para este aparelho (pode passar a ser usado por outra pessoa).
     try { await window.Notify?.disable(); } catch (e) { /* ignorar */ }
@@ -279,6 +293,7 @@
     configured,
     boot,
     signOut,
+    changePassword,
     inviteCodes,
     membersWithAccount,
     /** Sai do modo "só neste dispositivo" e mostra o ecrã de entrada. */
