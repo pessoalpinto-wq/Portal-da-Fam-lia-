@@ -688,8 +688,11 @@
         await navigator.clipboard.writeText(el.dataset.text);
         toast('Copiado 📋');
       } catch (e) {
-        prompt('Copia o código:', el.dataset.text);
+        prompt(`Copia ${el.dataset.what || 'o código'}:`, el.dataset.text);
       }
+    },
+    'share-portal': (el) => {
+      navigator.share?.({ title: 'Portal da Família', text: 'O portal da nossa família:', url: el.dataset.text }).catch(() => {});
     },
     export: () => saveBackup(),
     import: () => $('#import-file').click(),
