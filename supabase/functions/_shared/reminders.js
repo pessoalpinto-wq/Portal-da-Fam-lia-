@@ -6,6 +6,7 @@
  */
 
 import './aulas.js'; // aulas de semanas alternadas / parte do ano (define globalThis.Aulas)
+import './ipma.js'; // avisos meteorológicos do IPMA (define globalThis.IPMA)
 
 export const TZ = 'Europe/Lisbon';
 /** Um lembrete é enviado se a hora-alvo foi há menos de WINDOW minutos. */
@@ -26,6 +27,7 @@ export const NOTIFY_TYPES = {
   bills: 'Contas da casa (pais)',
   fecho: 'Fecho do mês (último dia às 19h, pais)',
   extratos: 'Extratos por importar (dia 3 às 19h, pais)',
+  ipma: 'Avisos do IPMA laranja e vermelho no distrito da família',
   orcamento: 'Orçamento: 80 % e 100 % de uma categoria (às 20h, pais)',
   money: 'Mesada recebida',
   shopping: '"Vou às compras" (na hora)',
@@ -167,10 +169,10 @@ const list = (arr, max = 3) => arr.slice(0, max).join(', ') + (arr.length > max 
  * @param {{date:string, minutes:number}} p.now hora de Lisboa
  * @returns {Array<{key, userId, type, title, body, url, tag}>}
  */
-export function computeReminders({ state, profiles, now }) {
+export function computeReminders({ state, profiles, now, ipma = [], nowMs = Date.now() }) {
   const s = {
     members: [], events: [], tasks: [], exams: [], trips: [], redemptions: [], classes: [],
-    docs: [], bills: [], dates: [], health: [], polls: [], votes: [], pantry: [], shopreqs: [], faccounts: [], fsnaps: [], ftx: [], fbudgets: [], ...state,
+    docs: [], bills: [], dates: [], health: [], polls: [], votes: [], pantry: [], shopreqs: [], faccounts: [], fsnaps: [], ftx: [], fbudgets: [], emergencia: [], ...state,
   };
   const nowAbs = at(now.date, now.minutes);
   const due = (iso, time) => {
@@ -410,6 +412,24 @@ export function computeReminders({ state, profiles, now }) {
       profiles.forEach((p) => push(p, 'pantry', `pantry:${tomorrow}`, `🧺 Acaba o prazo amanhã: ${ending.join(', ')}`,
         'Aproveitem ao jantar ou amanhã — há receitas sugeridas na Despensa.', '#/refeicoes'));
     }
+  }
+
+  // Avisos do IPMA laranja e vermelho para o distrito da família (escolhido em 🆘 Emergência), para todos:
+  // logo que saem, se já estiverem em vigor ou começarem nas próximas 24 horas. De noite (23h-7h) só os vermelhos;
+  // os laranja ficam para as 7h. Uma vez por aviso (tipo, nível e hora de início).
+  const ipmaArea = s.emergencia.find((x) => x.id === 'ipma')?.area;
+  if (ipmaArea && ipma.length) {
+    const W = globalThis.IPMA;
+    const night = now.minutes < 7 * 60 || now.minutes >= 23 * 60;
+    W.current(ipma, ipmaArea, nowMs).filter((w) => w.level === 'orange' || w.level === 'red').forEach((w) => {
+      if (night && w.level !== 'red') return;
+      if (!w.active && W.ms(w.start) - nowMs > 24 * 3600000) return;
+      const span = w.active ? `até ${W.when(w.end, ipmaArea, nowMs)}` : `${W.when(w.start, ipmaArea, nowMs)} até ${W.when(w.end, ipmaArea, nowMs)}`;
+      const text = w.text.length > 140 ? `${w.text.slice(0, 137)}…` : w.text;
+      profiles.forEach((p) => push(p, 'ipma', `ipma:${ipmaArea}:${w.type}:${w.level}:${w.start}`,
+        `${w.levelInfo.emoji} Aviso ${w.levelInfo.name.toLowerCase()} · ${w.emoji} ${w.type}`,
+        `${W.AREA[ipmaArea] || ipmaArea}, ${span}${text ? `. ${text}` : ''}`, '#/emergencia'));
+    });
   }
 
   // Votações abertas: avisa quem ainda não votou (uma vez por votação).

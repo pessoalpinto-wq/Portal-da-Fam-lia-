@@ -1419,3 +1419,18 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 .emg-why.right { border-left: 4px solid #16a34a; }
 .emg-why.wrong { border-left: 4px solid #dc2626; }
 .emg-score { font-size: 1.4rem; margin: .2rem 0; }
+
+/* Emergência: avisos do IPMA (cores de aviso oficiais; o texto fica nas cores do tema) */
+.ipma-list, .ipma-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.ipma-w { border-left: 4px solid var(--border); padding: .35rem .6rem; border-radius: 6px; background: var(--surface-2); display: grid; gap: .2rem; }
+.ipma-w.yellow { border-left-color: #eab308; }
+.ipma-w.orange { border-left-color: #f97316; }
+.ipma-w.red { border-left-color: #dc2626; }
+.ipma-w p { margin: .25rem 0 0; }
+.ipma-acts { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: baseline; justify-content: flex-start; }
+.ipma-acts details { flex: 1 1 100%; order: 2; }
+.ipma-acts summary { cursor: pointer; color: var(--muted); }
+.ipma-badge { display: inline-block; font-size: .78rem; font-weight: 600; border-radius: 999px; padding: .05rem .5rem; border: 1px solid var(--border); background: var(--surface); }
+.ipma-badge.yellow { border-color: #eab308; }
+.ipma-badge.orange { border-color: #f97316; }
+.ipma-badge.red { border-color: #dc2626; }

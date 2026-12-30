@@ -57,7 +57,7 @@ async function familyState(familyId: string) {
       .eq('family_id', familyId).eq('deleted', false)
       .in('coll', ['members', 'events', 'tasks', 'exams', 'trips', 'redemptions', 'classes',
         'docs', 'bills', 'dates', 'health', 'polls', 'votes', 'allowances', 'shopping', 'pantry', 'shopreqs', 'shoptrip',
-        'faccounts', 'fsnaps', 'ftx', 'fbudgets'])
+        'faccounts', 'fsnaps', 'ftx', 'fbudgets', 'emergencia'])
       .order('coll').order('id').range(from, from + 999);
     if (error) throw error;
     data.forEach((r) => { (state[r.coll] ||= []).push(r.data); });
@@ -89,6 +89,8 @@ async function runReminders(vapid: unknown) {
   (subs as Sub[]).forEach((s) => byFamily.set(s.family_id, [...(byFamily.get(s.family_id) || []), s]));
   const now = lisbonNow();
   const summary = { families: families.length, allowances: 0, candidates: 0, new: 0, delivered: 0, now };
+  // Avisos do IPMA: lidos uma vez por volta (só servem às famílias que escolheram o distrito em 🆘 Emergência).
+  const ipma = await fetch((globalThis as any).IPMA.URL).then((r) => (r.ok ? r.json() : [])).catch(() => []);
 
   for (const { id: familyId } of families) {
     const famSubs = byFamily.get(familyId) || [];
@@ -101,7 +103,7 @@ async function runReminders(vapid: unknown) {
     if (!famSubs.length) continue;
 
     const withDevice = new Set(famSubs.map((s) => s.user_id));
-    const reminders = [...computeReminders({ state, profiles: profiles || [], now }), ...allowanceNotices(paid, profiles || [])]
+    const reminders = [...computeReminders({ state, profiles: profiles || [], now, ipma: Array.isArray(ipma) ? ipma : [] }), ...allowanceNotices(paid, profiles || [])]
       .filter((r) => withDevice.has(r.userId));
     summary.candidates += reminders.length;
     if (!reminders.length) continue;
