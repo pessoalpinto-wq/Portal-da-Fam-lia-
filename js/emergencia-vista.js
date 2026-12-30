@@ -209,6 +209,80 @@ window.EmergenciaVista = function ({ render }) {
     { action: '<button class="btn small" data-action="emg-pet">＋ Animal</button>' });
   }
 
+  /* ---------- ⚠️ Avisos do IPMA para o distrito da família (dados abertos, lidos no próprio aparelho) ---------- */
+  const W = IPMA;
+  const ipmaArea = () => find('ipma')?.area || '';
+  const CACHE_KEY = 'portal-ipma-avisos';
+  let warnings = null; // { at, data } ou null
+  let loading = false;
+  let failed = false;
+  try { warnings = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { warnings = null; }
+  /** Vai buscar os avisos (no máximo de 30 em 30 minutos) e volta a desenhar a página se mudaram. */
+  async function loadWarnings() {
+    if (loading || (warnings && Date.now() - warnings.at < 30 * 60000)) return;
+    loading = true;
+    try {
+      const res = await fetch(W.URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      const changed = JSON.stringify(data) !== JSON.stringify(warnings?.data);
+      warnings = { at: Date.now(), data };
+      failed = false;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(warnings)); } catch (e) { /* sem espaço */ }
+      if (changed && /^#\/(emergencia|painel)?$/.test(location.hash || '#/')) render();
+    } catch (e) {
+      failed = true;
+    } finally { loading = false; }
+  }
+  const nowWarnings = () => (warnings && ipmaArea() ? W.current(warnings.data, ipmaArea()) : []);
+
+  function ipmaCard() {
+    const area = ipmaArea();
+    if (!area) {
+      return card('⚠️ Avisos do IPMA', `<p class="small">Escolham o vosso distrito para ver aqui os avisos meteorológicos do IPMA (vento, chuva, trovoada, agitação marítima, calor, frio, neve e nevoeiro) e receber notificação dos avisos laranja e vermelho.</p>
+        <div class="btn-row"><button class="btn primary small" data-action="emg-ipma-area">📍 Escolher o distrito</button></div>`);
+    }
+    if (!warnings) {
+      loadWarnings();
+      return card(`⚠️ Avisos do IPMA · ${esc(W.AREA[area] || area)}`, `<p class="small muted">${failed ? 'Não consegui ler os avisos do IPMA (sem internet?). Tento outra vez daqui a pouco.' : 'A ler os avisos do IPMA…'}</p>`);
+    }
+    loadWarnings();
+    const list = nowWarnings();
+    const lvl = W.top(list);
+    const row = (w) => `<li class="ipma-w ${w.level}">
+        <div class="ipma-h"><span class="ipma-badge ${w.level}">${w.levelInfo.emoji} ${w.levelInfo.name}</span> <b>${w.emoji} ${esc(w.type)}</b></div>
+        <small class="muted">${w.active ? `Em vigor até ${esc(W.when(w.end, area))}` : `De ${esc(W.when(w.start, area))} até ${esc(W.when(w.end, area))}`}</small>
+        <div class="ipma-acts">${w.text ? `<details><summary class="small">Ver detalhes</summary><p class="small">${esc(w.text)}</p></details>` : ''}
+          ${w.risk ? `<button class="linkish small" data-action="emg-risk-open" data-id="${w.risk}">🛡️ O que fazer</button>` : ''}</div></li>`;
+    const ago = Math.round((Date.now() - warnings.at) / 60000);
+    return card(`⚠️ Avisos do IPMA · ${esc(W.AREA[area] || area)}`, `${list.length ? `<ul class="ipma-list">${list.map(row).join('')}</ul>`
+        : '<p>✅ Sem avisos para os próximos 3 dias.</p>'}
+      <p class="small muted">Fonte: IPMA, actualizado ${ago < 2 ? 'agora' : `há ${ago} min`}${failed ? ' (sem ligação: pode não ser o mais recente)' : ''}.
+        Avisos laranja e vermelho chegam também por notificação a quem tiver os lembretes ligados.
+        <button class="linkish" data-action="emg-ipma-area">Mudar o distrito</button></p>`,
+    { cls: lvl === 'red' || lvl === 'orange' ? 'attention' : '' });
+  }
+
+  function ipmaAreaForm() {
+    openForm({
+      title: '📍 Distrito dos avisos do IPMA',
+      fields: [
+        { name: 'info', type: 'note', html: '<p class="small">Os avisos do IPMA são por distrito (e por zona na Madeira e nos Açores). Vale para toda a família.</p>' },
+        { name: 'area', label: 'Distrito ou região', type: 'select', options: [['', '— escolher —'], ...W.AREAS] },
+      ],
+      values: { area: ipmaArea() },
+      submitLabel: 'Guardar',
+      onSubmit: (d) => {
+        Store.update((s) => {
+          const cur = s.emergencia.find((x) => x.id === 'ipma');
+          if (cur) cur.area = d.area; else s.emergencia.push({ id: 'ipma', kind: 'ipma', area: d.area });
+        });
+        if (d.area) { warnings = warnings && Date.now() - warnings.at < 30 * 60000 ? warnings : null; loadWarnings(); }
+        toast(d.area ? `⚠️ Avisos do IPMA para ${W.AREA[d.area]}.` : 'Avisos do IPMA desligados.');
+      },
+    });
+  }
+
   /* ---------- 🛡️ Autoproteção: o que fazer antes, durante e depois de cada risco ---------- */
   const A = Autoprotecao;
   const steps = (title, list) => `<h3 class="sub">${title}</h3><ul class="emg-steps">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -288,6 +362,7 @@ window.EmergenciaVista = function ({ render }) {
         ${alerts.length ? `<p class="emg-alerts">${alerts.join(' · ')}</p>` : sum.items ? '<p class="small muted">Sem avisos. Revejam o kit de 6 em 6 meses (por exemplo, quando muda a hora).</p>' : ''}
         <p class="small muted">📴 Esta página funciona sem internet: abram o portal pelo menos uma vez com rede e fica guardado no telemóvel.</p>
       </section>
+      ${ipmaCard()}
       <div class="tabs" role="tablist">${TABS.map(([id, label]) => `<button role="tab" aria-selected="${tab === id}" class="tab ${tab === id ? 'active' : ''}"
         data-action="emg-tab" data-id="${id}" style="--c:#ef4444">${label}</button>`).join('')}</div>
       ${body(sum)}
@@ -351,6 +426,7 @@ window.EmergenciaVista = function ({ render }) {
 
   const actions = {
     'emg-tab': (el) => { VS.emgTab = el.dataset.id; render(); },
+    'emg-ipma-area': ipmaAreaForm,
     'emg-risk': (el) => { VS.emgRisk = el.dataset.id || ''; render(); window.scrollTo(0, 0); },
     'emg-risk-open': (el) => { VS.emgTab = 'protecao'; VS.emgRisk = el.dataset.id; render(); window.scrollTo(0, 0); },
     'emg-quiz-start': () => { VS.emgQuiz = { order: A.order(Date.now()), i: 0, answers: {} }; render(); },
@@ -407,7 +483,14 @@ window.EmergenciaVista = function ({ render }) {
     ].filter(Boolean);
     const mine = bits.length ? card('🆘 Kit de emergência', `<p>${bits.join(' · ')}</p>`,
       { cls: 'attention', action: '<a href="#/emergencia" class="link">Ver</a>' }) : '';
-    return mine + (prevExtra ? prevExtra() : '');
+    // Avisos do IPMA em vigor ou a começar nas próximas 24 horas.
+    loadWarnings();
+    const soon = nowWarnings().filter((w) => w.active || W.ms(w.start) - Date.now() < 24 * 3600000);
+    const area = ipmaArea();
+    const ipma = soon.length ? card(`⚠️ Avisos do IPMA · ${esc(W.AREA[area] || area)}`, `<ul class="ipma-mini">${soon.map((w) => `<li><span class="ipma-badge ${w.level}">${w.levelInfo.emoji} ${w.levelInfo.name}</span> ${w.emoji} ${esc(w.type)}
+        <small class="muted">· ${w.active ? `até ${esc(W.when(w.end, area))}` : esc(W.when(w.start, area))}</small></li>`).join('')}</ul>`,
+      { cls: W.top(soon) === 'yellow' ? '' : 'attention', action: '<a href="#/emergencia" class="link">Ver</a>' }) : '';
+    return ipma + mine + (prevExtra ? prevExtra() : '');
   };
 
   // Secção nova, antes das Definições.

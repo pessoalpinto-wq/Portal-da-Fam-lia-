@@ -234,3 +234,28 @@ test('extratos por importar: dia 3 às 19h, só para os pais, só as contas que 
   const done = { ...state, faccounts: state.faccounts.map((a) => ({ ...a, lastImport: '2026-10-01' })) };
   assert.equal(run(done, '2026-10-03', '19:05').filter((x) => x.type === 'extratos').length, 0);
 });
+
+test('avisos do IPMA: laranja e vermelho do distrito da família, para todos; de noite só os vermelhos', () => {
+  const w = (type, level, start, end) => ({ idAreaAviso: 'PTO', awarenessTypeName: type, awarenessLevelID: level, startTime: start, endTime: end, text: 'Ondas de 5 metros.' });
+  const ipma = [
+    w('Agitação Marítima', 'orange', '2026-12-31T09:00:00', '2027-01-01T06:00:00'),
+    w('Vento', 'yellow', '2026-12-31T00:00:00', '2026-12-31T12:00:00'),
+    w('Precipitação', 'red', '2027-01-03T09:00:00', '2027-01-03T18:00:00'), // daqui a mais de 24 h: ainda não
+    { ...w('Vento', 'red', '2026-12-31T00:00:00', '2026-12-31T12:00:00'), idAreaAviso: 'LSB' }, // outro distrito
+  ];
+  const state = { emergencia: [{ id: 'ipma', kind: 'ipma', area: 'PTO' }] };
+  const at = (date, hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return computeReminders({ state: { members, ...state }, profiles, now: { date, minutes: h * 60 + m }, ipma, nowMs: Date.parse(`${date}T${hhmm}:00Z`) }).filter((r) => r.type === 'ipma');
+  };
+  const day = at('2026-12-30', '15:00');
+  assert.deepEqual(who(day), ['U-f12', 'U-f16', 'U-mae', 'U-pai']); // toda a família
+  assert.equal(day[0].title, '🟠 Aviso laranja · 🌊 Agitação Marítima');
+  assert.match(day[0].body, /^Porto, amanhã às 09:00 até sexta, 1\/1 às 06:00\. Ondas de 5 metros\.$/);
+  assert.equal(new Set(day.map((r) => r.key.split(':U-')[0])).size, 1); // a mesma chave: só se envia uma vez
+  assert.equal(at('2026-12-30', '23:30').length, 0); // laranja de noite: fica para as 7h
+  assert.equal(at('2026-12-31', '07:10').length, 4);
+  const night = computeReminders({ state: { members, ...state }, profiles, now: { date: '2027-01-03', minutes: 2 * 60 }, ipma, nowMs: Date.parse('2027-01-03T02:00:00Z') }).filter((r) => r.type === 'ipma');
+  assert.equal(night.length, 4); // vermelho a começar daqui a 7 h: de noite também
+  assert.equal(computeReminders({ state: { members }, profiles, now: { date: '2026-12-30', minutes: 900 }, ipma, nowMs: Date.parse('2026-12-30T15:00:00Z') }).filter((r) => r.type === 'ipma').length, 0); // sem distrito
+});
