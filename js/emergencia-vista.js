@@ -213,6 +213,7 @@ window.EmergenciaVista = function ({ render }) {
   const W = IPMA;
   const ipmaArea = () => find('ipma')?.area || '';
   const CACHE_KEY = 'portal-ipma-avisos';
+  const HIDE_KEY = 'portal-ipma-lembrete-oculto'; // "Agora não" no Painel
   let warnings = null; // { at, data } ou null
   let loading = false;
   let failed = false;
@@ -427,6 +428,7 @@ window.EmergenciaVista = function ({ render }) {
   const actions = {
     'emg-tab': (el) => { VS.emgTab = el.dataset.id; render(); },
     'emg-ipma-area': ipmaAreaForm,
+    'emg-ipma-later': () => { try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch (e) { /* sem localStorage */ } render(); toast('Está bem. Podem escolher o distrito quando quiserem em 🆘 Emergência.'); },
     'emg-risk': (el) => { VS.emgRisk = el.dataset.id || ''; render(); window.scrollTo(0, 0); },
     'emg-risk-open': (el) => { VS.emgTab = 'protecao'; VS.emgRisk = el.dataset.id; render(); window.scrollTo(0, 0); },
     'emg-quiz-start': () => { VS.emgQuiz = { order: A.order(Date.now()), i: 0, answers: {} }; render(); },
@@ -484,6 +486,15 @@ window.EmergenciaVista = function ({ render }) {
     const mine = bits.length ? card('🆘 Kit de emergência', `<p>${bits.join(' · ')}</p>`,
       { cls: 'attention', action: '<a href="#/emergencia" class="link">Ver</a>' }) : '';
     // Avisos do IPMA em vigor ou a começar nas próximas 24 horas.
+    // Sem distrito escolhido: um lembrete para o escolher (pode esconder-se neste aparelho por 30 dias).
+    if (!ipmaArea()) {
+      let hidden = 0;
+      try { hidden = Number(localStorage.getItem(HIDE_KEY)) || 0; } catch (e) { hidden = 0; }
+      const ask = Date.now() - hidden > 30 * 86400000 ? card('⚠️ Avisos do IPMA', `<p class="small">Escolham o vosso distrito para verem aqui os avisos meteorológicos do IPMA (vento, chuva, agitação marítima, calor…) e receberem notificação dos laranja e vermelhos.</p>
+        <div class="btn-row"><button class="btn primary small" data-action="emg-ipma-area">📍 Escolher o distrito</button>
+          <button class="btn ghost small" data-action="emg-ipma-later">Agora não</button></div>`) : '';
+      return ask + mine + (prevExtra ? prevExtra() : '');
+    }
     loadWarnings();
     const soon = nowWarnings().filter((w) => w.active || W.ms(w.start) - Date.now() < 24 * 3600000);
     const area = ipmaArea();
