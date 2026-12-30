@@ -1395,3 +1395,27 @@ button.fin-tile.active { border-color: var(--primary); box-shadow: 0 0 0 2px var
 
 /* Definições: endereço do portal (pode ser comprido no telemóvel) */
 .portal-link { margin: .2rem 0; overflow-wrap: anywhere; font-size: .92rem; }
+
+/* Emergência → Autoproteção e Teste */
+.emg-risks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.emg-risk { display: grid; gap: .15rem; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: .65rem .75rem; color: inherit; font: inherit; cursor: pointer; }
+.emg-risk:hover, .emg-risk:focus-visible { border-color: #ef4444; }
+.emg-risk-e { font-size: 1.5rem; line-height: 1; }
+.emg-risk small { color: var(--muted); font-size: .78rem; }
+.emg-key { background: var(--surface-2); border-radius: 10px; padding: .5rem .7rem; font-weight: 600; }
+.emg-steps { margin: .2rem 0 .4rem; padding-left: 1.2rem; display: grid; gap: .3rem; }
+.emg-numbers { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.emg-numbers li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .6rem; align-items: start; }
+.emg-num { font-size: 1.1rem; font-variant-numeric: tabular-nums; color: #dc2626; }
+.emg-q { font-size: 1.05rem; margin: .6rem 0; }
+.emg-options { display: grid; gap: .45rem; }
+.emg-opt { text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: .6rem .75rem; color: inherit; font: inherit; cursor: pointer; }
+.emg-opt:hover:not(:disabled) { border-color: #ef4444; }
+.emg-opt:disabled { cursor: default; }
+.emg-opt.right { border-color: #16a34a; background: color-mix(in srgb, #16a34a 14%, var(--surface)); }
+.emg-opt.wrong { border-color: #dc2626; background: color-mix(in srgb, #dc2626 12%, var(--surface)); }
+.emg-opt.off { opacity: .6; }
+.emg-why { margin: .6rem 0; padding: .55rem .7rem; border-radius: 10px; background: var(--surface-2); }
+.emg-why.right { border-left: 4px solid #16a34a; }
+.emg-why.wrong { border-left: 4px solid #dc2626; }
+.emg-score { font-size: 1.4rem; margin: .2rem 0; }
