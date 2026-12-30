@@ -30,7 +30,12 @@ test('fechar um carregamento: kWh pela diferença do contador e custo pelo preç
   assert.deepEqual(V.finish({ meterStart: '12.345,6' }, '12.363,9', MAIA), { meterEnd: 12363.9, kwh: 18.3, cost: 3.66 });
   assert.deepEqual(V.finish({ meterStart: 100 }, 130, SEDE), { meterEnd: 130, kwh: 30, cost: null }); // sem preço
   assert.match(V.finish({ meterStart: 100 }, 90, MAIA).error, /menor/);
-  assert.match(V.finish({ meterStart: 100 }, 400, MAIA).error, /demais/);
+  // Diferença enorme: pede confirmação, não recusa.
+  const big = V.finish({ meterStart: 1200 }, 1500, SEDE);
+  assert.equal(big.confirm, true);
+  assert.match(big.error, /300 kWh/);
+  assert.equal(V.finish({ meterStart: 1200 }, 1500, SEDE, true).kwh, 300);
+  assert.ok(!V.finish({ meterStart: 100 }, 90, MAIA, true).kwh); // menor do que a inicial: nem confirmando
   assert.match(V.finish({ meterStart: 100 }, '', MAIA).error, /Falta/);
 });
 

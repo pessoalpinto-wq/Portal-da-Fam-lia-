@@ -97,6 +97,18 @@
     return out;
   }
 
+  function formError(form, msg) {
+    let el = form.querySelector('.form-error');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'error form-error';
+      el.setAttribute('role', 'alert');
+      form.querySelector('.form-actions').before(el);
+    }
+    el.textContent = msg;
+    el.scrollIntoView({ block: 'nearest' });
+  }
+
   function openForm({
     title, fields, values = {}, onSubmit, onDelete, submitLabel = 'Guardar',
     deleteLabel = 'Apagar', deleteConfirm = 'Tens a certeza que queres apagar?', deleteToast = 'Apagado.',
@@ -118,7 +130,10 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!form.reportValidity()) return;
-      onSubmit(readForm(form, fields));
+      // onSubmit pode devolver { formError: 'mensagem' }: a janela fica aberta, com o que se escreveu e o erro à vista
+      // (um toast ficaria por trás da janela).
+      const res = onSubmit(readForm(form, fields));
+      if (res?.formError) { formError(form, res.formError); return; }
       dlg.close();
     });
     dlg.querySelectorAll('[data-dlg=cancel]').forEach((b) => b.addEventListener('click', () => dlg.close()));

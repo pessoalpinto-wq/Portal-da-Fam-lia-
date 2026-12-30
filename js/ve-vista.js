@@ -64,11 +64,11 @@ window.VEVista = function ({ render }) {
       submitLabel: '🔌 Começar',
       onSubmit: (d) => {
         const meter = VE.num(d.meterStart);
-        if (meter == null) { toast('Escrevam o que marca o contador.'); setTimeout(startForm, 0); return; }
+        if (meter == null) return { formError: 'Escrevam o que marca o contador, só com números (ex.: 12345,6).' };
         let id = d.place;
         if (id === '_new') {
           const name = d.newName.trim();
-          if (!name) { toast('Dêem um nome ao local novo.'); setTimeout(startForm, 0); return; }
+          if (!name) return { formError: 'Dêem um nome ao local novo.' };
           id = Store.uid();
           update((ve) => ve.push({ id, kind: 'local', name, lat: pos.lat, lng: pos.lng, radius: VE.DEFAULT_RADIUS, price: '', meter: null }));
         }
@@ -89,6 +89,7 @@ window.VEVista = function ({ render }) {
     const c = VE.active(all());
     if (!c) { startForm(); return; }
     const p = place(c.place) || {};
+    let sure = null; // leitura muito alta que a pessoa já confirmou (segundo toque em Guardar)
     openForm({
       title: '⏹️ Terminei de carregar',
       fields: [
@@ -102,8 +103,8 @@ window.VEVista = function ({ render }) {
         toast('Carregamento cancelado.');
       } }],
       onSubmit: (d) => {
-        const r = VE.finish(c, d.meterEnd, p);
-        if (r.error) { toast(r.error); setTimeout(stopForm, 0); return; }
+        const r = VE.finish(c, d.meterEnd, p, sure === d.meterEnd);
+        if (r.error) { sure = r.confirm ? d.meterEnd : null; return { formError: r.error }; }
         const end = nowLocal();
         update((ve) => {
           const x = ve.find((y) => y.id === c.id);
@@ -120,6 +121,7 @@ window.VEVista = function ({ render }) {
   function editCharge(id) {
     const c = all().find((x) => x.id === id);
     if (!c) return;
+    let sure = null;
     openForm({
       title: '✎ Carregamento',
       fields: [
@@ -138,11 +140,12 @@ window.VEVista = function ({ render }) {
       deleteToast: 'Carregamento apagado.',
       onSubmit: (d) => {
         const base = { place: d.place, start: d.start, meterStart: VE.num(d.meterStart), notes: d.notes.trim(), km: VE.num(d.km) };
-        if (base.meterStart == null) { toast('Falta a leitura inicial.'); setTimeout(() => editCharge(id), 0); return; }
+        if (base.meterStart == null) return { formError: 'Falta a leitura inicial.' };
         let extra = { end: null, meterEnd: null, kwh: null, cost: null };
         if (d.meterEnd !== '' || d.end) {
-          const r = VE.finish(base, d.meterEnd, place(d.place) || {});
-          if (r.error) { toast(r.error); setTimeout(() => editCharge(id), 0); return; }
+          const key = `${d.meterStart}|${d.meterEnd}`;
+          const r = VE.finish(base, d.meterEnd, place(d.place) || {}, sure === key);
+          if (r.error) { sure = r.confirm ? key : null; return { formError: r.error }; }
           extra = { end: d.end || c.end || nowLocal(), meterEnd: r.meterEnd, kwh: r.kwh, cost: r.cost };
         }
         update((ve) => { const x = ve.find((y) => y.id === id); if (x) Object.assign(x, base, extra); });
