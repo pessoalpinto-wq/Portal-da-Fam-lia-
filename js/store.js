@@ -66,6 +66,8 @@
     jobs: [],
     // Finanças: faturas da electricidade (só os pais vêem)
     energia: [],
+    // Carro eléctrico: locais de carregamento e carregamentos (só os pais vêem)
+    ve: [],
     // Caixa de ideias: cada um aponta as suas (privadas, a não ser que as partilhe)
     ideas: [],
     // Emergência: kit de 72 h, plano da família, powerbanks, rádios e animais (a família toda vê)
@@ -230,7 +232,7 @@
   const COLLS = ['members', 'events', 'tasks', 'rewards', 'redemptions', 'classes', 'exams',
     'projects', 'trips', 'shopping', 'notes', 'contacts',
     'money', 'allowances', 'goals', 'bills', 'dates', 'health', 'healthcards', 'docs', 'polls', 'votes', 'photos',
-    'recipes', 'pantry', 'challenges', 'savings', 'products', 'staples', 'shopstats', 'shoptrip', 'groceries', 'shopstores', 'shopreqs', 'mealhist', 'faccounts', 'debts', 'fsnaps', 'ftx', 'fbudgets', 'frules', 'jobs', 'energia', 'ideas', 'emergencia'];
+    'recipes', 'pantry', 'challenges', 'savings', 'products', 'staples', 'shopstats', 'shoptrip', 'groceries', 'shopstores', 'shopreqs', 'mealhist', 'faccounts', 'debts', 'fsnaps', 'ftx', 'fbudgets', 'frules', 'jobs', 'energia', 've', 'ideas', 'emergencia'];
   const keyOf = (r) => `${r.coll}/${r.id}`;
 
   function toItems(s) {
@@ -456,7 +458,7 @@
     wipe() {
       // Mantém o que é "estrutural" da família; apaga o dia-a-dia.
       const keep = new Set(['members', 'rewards', 'contacts', 'allowances', 'goals', 'money', 'bills',
-        'dates', 'health', 'healthcards', 'docs', 'photos', 'recipes', 'pantry', 'savings', 'products', 'staples', 'shopstats', 'groceries', 'shopstores', 'mealhist', 'faccounts', 'debts', 'fsnaps', 'ftx', 'fbudgets', 'frules', 'jobs', 'energia', 'ideas', 'emergencia']);
+        'dates', 'health', 'healthcards', 'docs', 'photos', 'recipes', 'pantry', 'savings', 'products', 'staples', 'shopstats', 'groceries', 'shopstores', 'mealhist', 'faccounts', 'debts', 'fsnaps', 'ftx', 'fbudgets', 'frules', 'jobs', 'energia', 've', 'ideas', 'emergencia']);
       Store.update((s) => {
         Object.keys(EMPTY()).forEach((k) => {
           if (Array.isArray(s[k]) && !keep.has(k)) s[k] = [];
