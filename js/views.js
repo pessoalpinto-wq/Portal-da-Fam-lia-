@@ -693,7 +693,8 @@
           automaticamente entre os telemóveis e computadores da família.</p>
           ${parent ? `<div id="invite-codes" class="invites"><p class="muted small">A carregar códigos de convite…</p></div>` : ''}
           ${cloud.accounts?.length ? `<h3 class="sub">Contas ligadas</h3><p>${cloud.accounts.map((a) => UI.chip(a.member_id)).join('')}</p>` : ''}
-          <div class="btn-row"><button class="btn ghost" data-action="sign-out">Terminar sessão</button></div>`)
+          <div class="btn-row"><button class="btn" data-action="change-password">🔑 Mudar a palavra-passe</button>
+            <button class="btn ghost" data-action="sign-out">Terminar sessão</button></div>`)
       : card('☁️ Partilhar com a família', window.Cloud?.configured
         ? `<p class="small">Os dados estão só neste dispositivo. Entra ou cria uma conta para partilhar o portal
             com a família em tempo real, cada um no seu telemóvel.</p>
